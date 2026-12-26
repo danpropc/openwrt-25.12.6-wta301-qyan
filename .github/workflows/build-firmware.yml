@@ -46,6 +46,7 @@ jobs:
 
           curl -sSL -o wta301-2512/patches/uboot/wta301-uboot-p21c.bin \
             https://github.com/HeRockOne/TP-Link-WTA301-uboot-kit/releases/download/p21c/wta301-uboot-p21c.bin
+          cp wta301-2512/patches/uboot/wta301-uboot-p21c.bin work/wta301-uboot-p21c.bin
 
           curl -sSL -o /tmp/bdf_src/p31.bin \
             https://github.com/HeRockOne/TP-Link-WTA301-OpenWrt/releases/download/p31/wta301-op-25.12.6-p31.bin
@@ -87,7 +88,7 @@ jobs:
           OWTREE="$PWD/openwrt" REL="$PWD/rel" WORK="$PWD/work" \
             bash wta301-2512/deliver/make-release.sh --version "$VER" --stage QYAN
           OWTREE="$PWD/openwrt" REL="$PWD/rel" WORK="$PWD/work" \
-            bash wta301-2512/deliver/make-deliverable.sh --version "$VER" --stage QYAN
+            bash wta301-2512/deliver/make-deliverable.sh "$VER"
           ls -lh rel/deliver/
           cat rel/deliver/MD5SUMS.txt
 
@@ -97,6 +98,8 @@ jobs:
         run: |
           WEB_BIN="rel/deliver/wta301-op-25.12.6-${VER}.bin"
           test -f "$WEB_BIN"
+          test -f "rel/deliver/wta301-op-25.12.6-${VER}-sysupgrade.bin"
+          test -f "rel/deliver/wta301-uboot-p21c.bin"
           SZ=$(stat -c%s "$WEB_BIN")
           echo "Web image size: $SZ bytes (expect 17170432)"
           test "$SZ" -eq 17170432
@@ -108,7 +111,10 @@ jobs:
           rm -rf /tmp/check_root
           unsquashfs -d /tmp/check_root /tmp/check_sqfs.bin etc/config/wireless etc/rc.local etc/uci-defaults/99-qyan-wta301-setup usr/bin/qyan-speedlimit etc/nftables.d/99-ttl65.nft
           grep -q "option ssid 'Qyan'" /tmp/check_root/etc/config/wireless
+          grep -q "option ssid 'Qyan-2.4G'" /tmp/check_root/etc/config/wireless
+          grep -q "option key 'qyan1234'" /tmp/check_root/etc/config/wireless
           grep -q "option disabled '0'" /tmp/check_root/etc/config/wireless
+          grep -q "wifi reload" /tmp/check_root/etc/rc.local
           test -f /tmp/check_root/usr/bin/qyan-speedlimit
           test -f /tmp/check_root/etc/nftables.d/99-ttl65.nft
           echo "ALL IMAGE VERIFICATIONS PASSED!"
@@ -125,14 +131,14 @@ jobs:
           VER: ${{ inputs.version_tag || 'qyan-v1.0' }}
         run: |
           mkdir -p release_assets
-          cp rel/deliver/wta301-op-25.12.6-${VER}.bin release_assets/
-          cp rel/deliver/wta301-op-25.12.6-${VER}-sysupgrade.bin release_assets/
+          cp "rel/deliver/wta301-op-25.12.6-${VER}.bin" release_assets/
+          cp "rel/deliver/wta301-op-25.12.6-${VER}-sysupgrade.bin" release_assets/
           cp rel/deliver/wta301-uboot-p21c.bin release_assets/
           cp rel/deliver/MD5SUMS.txt release_assets/
           cp rel/deliver/FINGERPRINT.json release_assets/
           cp wta301-qyan/scripts/flash_uboot_curl.ps1 release_assets/
-          [ -f rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin ] && \
-            cp rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin release_assets/ || true
+          [ -f "rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin" ] && \
+            cp "rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin" release_assets/ || true
 
           cat > release_notes.md <<EOF
           # TP-Link WTA301 — OpenWrt 25.12.6 Qyan Edition (\`${VER}\`)
@@ -157,7 +163,8 @@ jobs:
           \`\`\`
           EOF
 
-          gh release delete "${VER}" --yes --cleanup-tag 2>/dev/null || true
+          gh release delete "${VER}" -R "${{ github.repository }}" --yes --cleanup-tag 2>/dev/null || true
           gh release create "${VER}" release_assets/* \
+            -R "${{ github.repository }}" \
             --title "TP-Link WTA301 OpenWrt 25.12.6 Qyan Edition (${VER})" \
             --notes-file release_notes.md
