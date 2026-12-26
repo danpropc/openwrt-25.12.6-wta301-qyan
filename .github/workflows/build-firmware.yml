@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Maximize disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL
           df -h
 
       - name: Install build dependencies
@@ -63,6 +63,15 @@ jobs:
           OWTREE="$PWD" WORK="$PWD/../work" bash ../wta301-2512/deliver/apply-to-2512.sh
           OWTREE="$PWD" bash ../wta301-qyan/apply-qyan.sh
 
+      - name: Verify kernel patches apply cleanly
+        run: |
+          cd openwrt
+          make target/linux/prepare V=s
+          LDIR=$(ls -d build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/linux-6.12.*)
+          grep -n "The feature value has to reach NAND_FLASH_FEATURES" "$LDIR/drivers/spi/spi-qpic-snand.c"
+          grep -n "Keep the runtime PM usage count" "$LDIR/drivers/clk/qcom/ipq-cmn-pll.c"
+          grep -n "nand-ecc-strength = <4>" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-wta301.dts
+
       - name: Build OpenWrt 25.12.6 firmware
         run: |
           cd openwrt
@@ -80,9 +89,75 @@ jobs:
           OWTREE="$PWD/openwrt" REL="$PWD/rel" WORK="$PWD/work" \
             bash wta301-2512/deliver/make-deliverable.sh --version "$VER" --stage QYAN
           ls -lh rel/deliver/
+          cat rel/deliver/MD5SUMS.txt
+
+      - name: Verify built image contains Qyan Wi-Fi auto-enable & F50D1G41LB ECC-4
+        env:
+          VER: ${{ inputs.version_tag || 'qyan-v1.0' }}
+        run: |
+          WEB_BIN="rel/deliver/wta301-op-25.12.6-${VER}.bin"
+          test -f "$WEB_BIN"
+          SZ=$(stat -c%s "$WEB_BIN")
+          echo "Web image size: $SZ bytes (expect 17170432)"
+          test "$SZ" -eq 17170432
+          python3 -c '
+          import sys
+          b = open(sys.argv[1], "rb").read()
+          open("/tmp/check_sqfs.bin", "wb").write(b[0x4a0000:])
+          ' "$WEB_BIN"
+          rm -rf /tmp/check_root
+          unsquashfs -d /tmp/check_root /tmp/check_sqfs.bin etc/config/wireless etc/rc.local etc/uci-defaults/99-qyan-wta301-setup usr/bin/qyan-speedlimit etc/nftables.d/99-ttl65.nft
+          grep -q "option ssid 'Qyan'" /tmp/check_root/etc/config/wireless
+          grep -q "option disabled '0'" /tmp/check_root/etc/config/wireless
+          test -f /tmp/check_root/usr/bin/qyan-speedlimit
+          test -f /tmp/check_root/etc/nftables.d/99-ttl65.nft
+          echo "ALL IMAGE VERIFICATIONS PASSED!"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wta301-openwrt-25.12.6-qyan
+          name: wta301-openwrt-25.12.6-${{ inputs.version_tag || 'qyan-v1.0' }}
           path: rel/deliver/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ inputs.version_tag || 'qyan-v1.0' }}
+        run: |
+          mkdir -p release_assets
+          cp rel/deliver/wta301-op-25.12.6-${VER}.bin release_assets/
+          cp rel/deliver/wta301-op-25.12.6-${VER}-sysupgrade.bin release_assets/
+          cp rel/deliver/wta301-uboot-p21c.bin release_assets/
+          cp rel/deliver/MD5SUMS.txt release_assets/
+          cp rel/deliver/FINGERPRINT.json release_assets/
+          cp wta301-qyan/scripts/flash_uboot_curl.ps1 release_assets/
+          [ -f rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin ] && \
+            cp rel/deliver/rescue/wta301-op-25.12.6-${VER}-ttl.bin release_assets/ || true
+
+          cat > release_notes.md <<EOF
+          # TP-Link WTA301 — OpenWrt 25.12.6 Qyan Edition (\`${VER}\`)
+
+          Xây dựng từ đầu cho **TP-Link WTA301** (IPQ5018 + QCN6122 + RTL8367S, tương thích chip SPI-NAND **ESMT F50D1G41LB** OOB 64B) kết hợp toàn bộ tính năng Qyan từ dự án Xiaomi Router 3G.
+
+          ## Thông tin mặc định sau khi nạp
+          - **Wi-Fi (tự động bật sẵn 3 lớp):** \`Qyan\` (5GHz Wi-Fi 6 HE80, kênh 36) & \`Qyan-2.4G\` (2.4GHz HT20, kênh 11) — Mật khẩu: \`qyan1234\` (WPA2-AES, mã vùng \`VN\`, tối ưu Apple iPhone/iPad)
+          - **LuCI Web UI:** \`http://192.168.30.1\` (Argon Theme v3.1.0 + Tiếng Việt)
+          - **Cổng mạng:** \`lan1\` = WAN (DHCP/NAT), \`lan2\`–\`lan5\` = LAN (\`br-lan\`)
+          - **Tính năng tích hợp:** Qyan Device & Speed Limiter (\`nftables\`), Qyan Adblock (\`hostsVN\` + AdGuard + AdAway + ép DNS), SQM QoS (Cake), TCP BBR + \`fq_codel\`, TTL=65 / HL=65 (\`fw4\`), \`nlbwmon\`, \`Watchcat\`, \`irqbalance\`, cảm biến nhiệt độ SoC/Wi-Fi.
+
+          ## Nạp lần đầu qua U-Boot \`p21c\`
+          Dùng file **\`wta301-op-25.12.6-${VER}.bin\`** (\`17,170,432 B\`):
+          \`\`\`powershell
+          powershell -ExecutionPolicy Bypass -File flash_uboot_curl.ps1 -ImagePath "wta301-op-25.12.6-${VER}.bin"
+          \`\`\`
+
+          ## MD5SUMS
+          \`\`\`
+          $(cat rel/deliver/MD5SUMS.txt)
+          \`\`\`
+          EOF
+
+          gh release delete "${VER}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "${VER}" release_assets/* \
+            --title "TP-Link WTA301 OpenWrt 25.12.6 Qyan Edition (${VER})" \
+            --notes-file release_notes.md
