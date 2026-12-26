@@ -1,0 +1,88 @@
+name: Build OpenWrt 25.12.6 WTA301 Qyan Edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Release tag (e.g. qyan-v1.0)"
+        required: false
+        default: "qyan-v1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Maximize disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk gettext git \
+            libncurses5-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev \
+            file wget curl squashfs-tools quilt zstd time xxd
+
+      - name: Checkout Qyan WTA301 repo
+        uses: actions/checkout@v4
+        with:
+          path: wta301-qyan
+
+      - name: Clone HeRockOne WTA301 repo & OpenWrt 25.12.6
+        run: |
+          git clone --depth=1 https://github.com/HeRockOne/TP-Link-WTA301-OpenWrt.git wta301-2512
+          git clone --filter=blob:none https://github.com/openwrt/openwrt.git openwrt
+          git -C openwrt checkout 64900e756efa667774214f9c6b17c113222e01f7
+
+      - name: Fetch Argon theme, U-Boot p21c, and BDF board-2.bin
+        run: |
+          mkdir -p work/pkgsrc wta301-2512/patches/bdf wta301-2512/patches/uboot /tmp/bdf_src
+          curl -sSL https://codeload.github.com/jerrykuku/luci-theme-argon/tar.gz/refs/tags/v3.1.0 | tar xz -C /tmp
+          mv /tmp/luci-theme-argon-3.1.0 work/pkgsrc/luci-theme-argon-v3.1.0
+
+          curl -sSL -o wta301-2512/patches/uboot/wta301-uboot-p21c.bin \
+            https://github.com/HeRockOne/TP-Link-WTA301-uboot-kit/releases/download/p21c/wta301-uboot-p21c.bin
+
+          curl -sSL -o /tmp/bdf_src/p31.bin \
+            https://github.com/HeRockOne/TP-Link-WTA301-OpenWrt/releases/download/p31/wta301-op-25.12.6-p31.bin
+          python3 -c 'b=open("/tmp/bdf_src/p31.bin","rb").read(); open("/tmp/bdf_src/rootfs.sqfs","wb").write(b[0x4a0000:])'
+          unsquashfs -d /tmp/bdf_src/out /tmp/bdf_src/rootfs.sqfs lib/firmware/ath11k
+          cp /tmp/bdf_src/out/lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin wta301-2512/patches/bdf/board2-wta301-ipq5018-2g.bin
+          cp /tmp/bdf_src/out/lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin wta301-2512/patches/bdf/board2-wta301-qcn6122-5g.bin
+
+      - name: Update feeds & apply WTA301 + Qyan overlays
+        run: |
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          cp ../wta301-2512/pin/ow2512-dot-config.txt .config
+          OWTREE="$PWD" WORK="$PWD/../work" bash ../wta301-2512/deliver/apply-to-2512.sh
+          OWTREE="$PWD" bash ../wta301-qyan/apply-qyan.sh
+
+      - name: Build OpenWrt 25.12.6 firmware
+        run: |
+          cd openwrt
+          make -j$(nproc) download
+          make -j$(nproc) world
+          make -j$(nproc) target/install
+
+      - name: Package U-Boot web image & sysupgrade image
+        env:
+          VER: ${{ inputs.version_tag || 'qyan-v1.0' }}
+        run: |
+          mkdir -p rel
+          OWTREE="$PWD/openwrt" REL="$PWD/rel" WORK="$PWD/work" \
+            bash wta301-2512/deliver/make-release.sh --version "$VER" --stage QYAN
+          OWTREE="$PWD/openwrt" REL="$PWD/rel" WORK="$PWD/work" \
+            bash wta301-2512/deliver/make-deliverable.sh --version "$VER" --stage QYAN
+          ls -lh rel/deliver/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wta301-openwrt-25.12.6-qyan
+          path: rel/deliver/

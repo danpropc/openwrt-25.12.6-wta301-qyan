@@ -1,0 +1,29 @@
+#!/bin/sh
+# TP-Link WTA301 board bring-up — Qyan Router Edition
+# Dedicates lan1 as WAN (DHCP/NAT) and bridges lan2..lan5 into br-lan
+# so Router features (Adblock, Qyan Device & Speed Limiter, SQM, Firewall) work out-of-the-box.
+
+. /lib/functions/uci-defaults.sh
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "tplink,wta301" ] || exit 0
+
+board_config_update
+
+ucidef_set_interfaces_lan_wan "lan2 lan3 lan4 lan5" "lan1"
+
+label_mac=$(mtd_get_mac_binary factory_info 0x1c)
+if [ -n "$label_mac" ]; then
+	ucidef_set_interface_macaddr "lan" "$label_mac"
+	ucidef_set_label_macaddr "$label_mac"
+	ucidef_set_network_device_mac "eth0" "$label_mac"
+fi
+
+ucidef_set_led_netdev "lan" "LAN" "green:lan" "br-lan" "link tx rx"
+ucidef_set_led_netdev "wan" "WAN" "green:wan" "lan1" "link tx rx"
+ucidef_set_led_netdev "wlan2g" "WLAN2G" "green:wlan2g" "phy0-ap0" "link tx rx"
+ucidef_set_led_netdev "wlan5g" "WLAN5G" "green:wlan5g" "phy1-ap0" "link tx rx"
+
+board_config_flush
+
+exit 0

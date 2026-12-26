@@ -1,0 +1,25 @@
+#!/bin/sh
+# System identity, Vietnam timezone, and NTP for TP-Link WTA301 (Qyan Edition)
+
+uci set system.@system[0].hostname='Qyan-WTA301'
+uci set system.@system[0].description='TP-Link WTA301 (OpenWrt 25.12.6 Qyan Edition)'
+uci set system.@system[0].zonename='Asia/Ho_Chi_Minh'
+uci set system.@system[0].timezone='ICT-7'
+
+uci set system.ntp.enabled='1'
+uci set system.ntp.enable_server='0'
+uci -q delete system.ntp.server
+uci add_list system.ntp.server='0.vn.pool.ntp.org'
+uci add_list system.ntp.server='1.vn.pool.ntp.org'
+uci add_list system.ntp.server='time.cloudflare.com'
+uci add_list system.ntp.server='time.google.com'
+uci set system.ntp.timezone='ICT-7'
+
+uci commit system
+
+uci set dhcp.lan.domain='lan'
+uci -q delete dhcp.@dnsmasq[0].domain
+uci add_list dhcp.@dnsmasq[0].domain='lan'
+uci commit dhcp
+
+exit 0

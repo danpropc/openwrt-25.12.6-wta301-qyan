@@ -1,0 +1,50 @@
+#!/bin/sh
+# Layer 2 fallback: ensure Qyan Wi-Fi defaults are enabled if /etc/config/wireless exists
+
+[ -f /etc/config/wireless ] || exit 0
+
+ifaces_for() {
+	local i
+	for i in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+		[ "$(uci -q get "wireless.$i.device")" = "$1" ] && echo "$i"
+	done
+}
+
+for s in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+	band=$(uci -q get "wireless.$s.band")
+	[ -n "$band" ] || band=2g
+
+	uci set "wireless.$s.disabled=0"
+	uci set "wireless.$s.country=VN"
+	if [ "$band" = "5g" ]; then
+		ssid='Qyan'
+		uci set "wireless.$s.channel=36"
+		uci set "wireless.$s.htmode=HE80"
+		uci set "wireless.$s.cell_density=1"
+	else
+		ssid='Qyan-2.4G'
+		uci set "wireless.$s.channel=11"
+		uci set "wireless.$s.htmode=HT20"
+		uci set "wireless.$s.cell_density=0"
+		uci set "wireless.$s.legacy_rates=0"
+	fi
+
+	for i in $(ifaces_for "$s"); do
+		uci set "wireless.$i.disabled=0"
+		uci set "wireless.$i.network=lan"
+		uci set "wireless.$i.mode=ap"
+		uci set "wireless.$i.ssid=$ssid"
+		uci set "wireless.$i.encryption=psk2+ccmp"
+		uci set "wireless.$i.key=qyan1234"
+		uci set "wireless.$i.disassoc_low_ack=0"
+		uci set "wireless.$i.skip_inactivity_poll=1"
+		uci set "wireless.$i.wpa_group_rekey=86400"
+		uci set "wireless.$i.dtim_period=3"
+		uci set "wireless.$i.ieee80211w=0"
+		uci set "wireless.$i.wmm=1"
+		uci set "wireless.$i.isolate=0"
+	done
+done
+
+uci commit wireless
+exit 0

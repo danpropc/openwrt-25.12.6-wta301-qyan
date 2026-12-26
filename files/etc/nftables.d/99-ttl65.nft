@@ -1,0 +1,13 @@
+# Native fw4 (nftables) TTL=65 / Hop Limit=65 mangle rules on WAN (lan1)
+# Useful when upstream is a mobile hotspot / tethered gateway; harmless on standard ISP lines.
+chain mangle_postrouting_wan_ttl {
+	type filter hook postrouting priority mangle; policy accept;
+	oifname "lan1" ip ttl set 65
+	oifname "lan1" ip6 hoplimit set 65
+}
+
+chain mangle_prerouting_wan_ttl {
+	type filter hook prerouting priority mangle; policy accept;
+	iifname "lan1" ip ttl set 65
+	iifname "lan1" ip6 hoplimit set 65
+}

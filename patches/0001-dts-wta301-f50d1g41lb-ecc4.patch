@@ -1,0 +1,20 @@
+--- a/files/arch/arm64/boot/dts/qcom/ipq5018-wta301.dts
++++ b/files/arch/arm64/boot/dts/qcom/ipq5018-wta301.dts
+@@ -214,15 +214,15 @@
+ &qpic_nand {
+ 	status = "okay";
+ 
+-	nand-ecc-strength = <8>;
++	nand-ecc-strength = <4>;
+ 	nand-ecc-step-size = <512>;
+ 
+ 	nand@0 {
+ 		compatible = "spi-nand";
+ 		reg = <0>;
+ 
+ 		nand-ecc-engine = <&qpic_nand>;
+-		nand-ecc-strength = <8>;
++		nand-ecc-strength = <4>;
+ 		nand-ecc-step-size = <512>;
+ 		nand-bus-width = <8>;
+ 

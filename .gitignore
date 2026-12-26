@@ -1,0 +1,6 @@
+*.bin
+*.img
+*.ubi
+*.log
+__pycache__/
+*.pyc

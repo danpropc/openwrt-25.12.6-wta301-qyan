@@ -1,0 +1,46 @@
+#!/bin/sh
+# First-boot Qyan Router Edition configuration for TP-Link WTA301 (OpenWrt 25.12.6)
+
+# LAN IP: 192.168.30.1 (avoids conflicts with ISP main routers on 192.168.1.1 / 192.168.0.1)
+uci set network.lan.ipaddr='192.168.30.1'
+uci set network.lan.netmask='255.255.255.0'
+
+# Prevent IPv6 ULA blackhole stalls on iPhone/iPad
+uci -q delete network.globals.ula_prefix
+uci set network.lan.ipv6='0'
+uci set dhcp.lan.ra='disabled'
+uci set dhcp.lan.dhcpv6='disabled'
+uci set dhcp.lan.ndp='disabled'
+
+# Keep flow offloading off by default so nftables QoS/speedlimit/TTL rules always apply
+uci set firewall.@defaults[0].flow_offloading='0'
+uci set firewall.@defaults[0].flow_offloading_hw='0'
+
+# Set Argon theme as default LuCI UI and Vietnamese language
+if [ -d /www/luci-static/argon ]; then
+	uci set luci.themes.Argon='/luci-static/argon'
+	uci set luci.main.mediaurlbase='/luci-static/argon'
+fi
+uci set luci.main.lang='vi'
+
+# Enable Qyan Device & Speed Limiter, Adblock, Cron, and irqbalance on boot
+[ -x /etc/init.d/qyan-speedlimit ] && /etc/init.d/qyan-speedlimit enable
+[ -x /etc/init.d/adblock ] && /etc/init.d/adblock enable
+[ -x /etc/init.d/cron ] && /etc/init.d/cron enable
+
+if uci -q get irqbalance.irqbalance >/dev/null 2>&1; then
+	uci set irqbalance.irqbalance.enabled='1'
+fi
+
+uci commit network
+uci commit dhcp
+uci commit firewall
+uci -q commit luci
+uci -q commit qyan_speedlimit
+uci -q commit adblock
+uci -q commit irqbalance
+
+# Clear LuCI caches so custom Qyan menus appear immediately on first boot
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/* 2>/dev/null || true
+
+exit 0
