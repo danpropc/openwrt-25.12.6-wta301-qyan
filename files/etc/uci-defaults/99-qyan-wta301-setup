@@ -1,8 +1,8 @@
 #!/bin/sh
 # First-boot Qyan Router Edition configuration for TP-Link WTA301 (OpenWrt 25.12.6)
 
-# LAN IP: 192.168.30.1 (avoids conflicts with ISP main routers on 192.168.1.1 / 192.168.0.1)
-uci set network.lan.ipaddr='192.168.30.1'
+# LAN IP: 192.168.29.1 (avoids conflicts with ISP main routers on 192.168.1.1 and Xiaomi R3G on 192.168.30.1)
+uci set network.lan.ipaddr='192.168.29.1'
 uci set network.lan.netmask='255.255.255.0'
 
 # Prevent IPv6 ULA blackhole stalls on iPhone/iPad

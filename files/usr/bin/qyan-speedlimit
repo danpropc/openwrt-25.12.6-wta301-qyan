@@ -8,7 +8,7 @@ NFT_FILE="/tmp/qyan_qos.nft"
 TABLE_NAME="qyan_qos"
 LAN_IF="br-lan"
 LAN_IP="$(uci -q get network.lan.ipaddr)"
-[ -z "$LAN_IP" ] && LAN_IP="192.168.30.1"
+[ -z "$LAN_IP" ] && LAN_IP="192.168.29.1"
 LAN_PREFIX="${LAN_IP%.*}"
 LAN_SUBNET="${LAN_PREFIX}.0/24"
 

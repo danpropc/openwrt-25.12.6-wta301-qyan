@@ -129,7 +129,7 @@ end
 
 function api_status()
 	local cur = uci.cursor()
-	local lan_ip = cur:get("network", "lan", "ipaddr") or "192.168.30.1"
+	local lan_ip = cur:get("network", "lan", "ipaddr") or "192.168.29.1"
 
 	local g = {
 		enabled = (cur:get("qyan_speedlimit", "global", "enabled") == "1"),

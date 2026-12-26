@@ -10,9 +10,9 @@ Firmware **OpenWrt 25.12.6** (Linux kernel `6.12.112`, `qualcommax/ipq50xx`) xâ
 |---|---|
 | **Wi-Fi (TỰ ĐỘNG BẬT 3 LỚP)** | **5GHz (Wi-Fi 6 HE80)**: **`Qyan`** (kênh `36`, non-DFS) • **2.4GHz (HT20)**: **`Qyan-2.4G`** (kênh `11`) |
 | **Mật khẩu Wi-Fi (WPA2-AES)** | **`qyan1234`** *(mã vùng `VN`, tối ưu Apple iPhone/iPad & ath11k: tắt `disassoc_low_ack`, tắt IPv6 ULA trên LAN)* |
-| **Trang quản trị (LuCI)** | **`http://192.168.30.1`** *(tránh trùng IP `192.168.1.1` của router nhà mạng)* |
+| **Trang quản trị (LuCI)** | **`http://192.168.29.1`** *(tránh trùng IP `192.168.1.1` của router nhà mạng)* |
 | **Tài khoản đăng nhập** | `root` (mật khẩu mặc định bỏ trống hoặc đặt ngay lần đầu vào LuCI) |
-| **Bố cục cổng mạng** | **Cổng 1 (`lan1`) = WAN (DHCP/NAT)** • **Các cổng còn lại (`lan2`–`lan5`) = LAN (`br-lan`, `192.168.30.1/24`)** |
+| **Bố cục cổng mạng** | **Cổng 1 (`lan1`) = WAN (DHCP/NAT)** • **Các cổng còn lại (`lan2`–`lan5`) = LAN (`br-lan`, `192.168.29.1/24`)** |
 | **Giao diện & Ngôn ngữ** | **Argon Theme (`v3.1.0`)** + **Tiếng Việt (`vi`)** + Bảng cảm biến nhiệt độ SoC/Wi-Fi |
 | **Quản lý thiết bị & Tốc độ** | **Quản lý thiết bị → Thiết bị & Tốc độ mạng** (Qyan Speed Limiter dùng `nftables` gốc, theo MAC + thanh kéo chung) |
 | **Chặn quảng cáo toàn mạng** | **Chặn quảng cáo → Quản lý chặn quảng cáo** (bật sẵn `reg_vn` *hostsVN*, `adguard`, `adaway`, `yoyo`, `disconnect`, ép DNS, tự cập nhật 04:00 sáng) |
@@ -49,5 +49,5 @@ Firmware **OpenWrt 25.12.6** (Linux kernel `6.12.112`, `qualcommax/ipq50xx`) xâ
    ```
 4. Chờ ~60–90 giây:
    - Điện thoại/PC sẽ tự thấy Wi-Fi **`Qyan`** (5GHz) và **`Qyan-2.4G`** (2.4GHz), mật khẩu **`qyan1234`**.
-   - Truy cập LuCI tại **`http://192.168.30.1`**.
+   - Truy cập LuCI tại **`http://192.168.29.1`**.
    - Cắm dây mạng nhà mạng vào cổng **WAN (`lan1`)** để dùng ngay Adblock, Qyan Speed Limiter và SQM.
